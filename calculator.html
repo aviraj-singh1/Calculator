@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Calculator</title>
+  <style>
+    body {
+      background-color: #3c3b4a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .display {
+      height: 85px;
+      width: 80%;
+      background-color: white;
+      border-radius: 10px;
+      font-size: 24px;
+      font-weight: 300;
+      font-family: Arial, Helvetica, sans-serif;
+      padding: 10px;
+      box-shadow: inset 5px 5px 10px rgba(0, 0, 0, 0.3);
+      text-align: right;
+      display: flex;
+      align-items: center;
+      justify-content: end;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .calculator {
+      height: 500px;
+      width: 300px;
+      background-color: white;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+    .ops {
+      color: gray;
+      height: 35px;
+      width: 85%;
+      background-color: white;
+      font-size: 18px;
+      display: flex;
+      flex-direction: row;
+      justify-content: space-evenly;
+      align-items: center;
+    }
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 60px);
+      gap: 5px;
+      border-radius: 15px;
+      justify-content: center;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: medium;
+      font-weight: 600;
+    }
+    .button {
+      color: #3c3b4a;
+      height: 60px;
+      width: 60px;
+      background-color: white;
+      border-radius: 10px;
+      box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      cursor: pointer;
+    }
+    .orange { background-color: #f28c48; color: white; }
+    .blue { background-color: #8889b7; color: white; }
+  </style>
+</head>
+<body>
+  <div class="calculator">
+    <div class="notifications"></div>
+    <div class="display" id="display">0</div>
+
+    <div class="ops">
+      <div>@</div>
+      <div>#</div>
+      <div>%</div>
+      <div>^</div>
+      <div>!</div>
+    </div>
+
+    <div class="keys" id="keys">
+      <div class="button orange" data-action="clear">AC</div>
+      <div class="button blue" data-key="()()">()</div>
+      <div class="button blue" data-key="%">%</div>
+      <div class="button blue" data-key="/">/</div>
+
+      <div class="button" data-key="7">7</div>
+      <div class="button" data-key="8">8</div>
+      <div class="button" data-key="9">9</div>
+      <div class="button blue" data-key="X">X</div>
+
+      <div class="button" data-key="4">4</div>
+      <div class="button" data-key="5">5</div>
+      <div class="button" data-key="6">6</div>
+      <div class="button blue" data-key="-">-</div>
+
+      <div class="button" data-key="1">1</div>
+      <div class="button" data-key="2">2</div>
+      <div class="button" data-key="3">3</div>
+      <div class="button blue" data-key="+">+</div>
+
+      <div class="button" data-key="0">0</div>
+      <div class="button" data-key=".">.</div>
+      <div class="button" data-action="backspace">B</div>
+      <div class="button orange" data-action="equals">=</div>
+    </div>
+  </div>
+
+  <script>
+    const displayEl = document.getElementById('display');
+    const keysEl = document.getElementById('keys');
+
+    let expr = "";
+
+    const isOperator = c => /[+\-*/]/.test(c);
+    const lastChar = () => expr.slice(-1);
+
+    function updateDisplay() {
+      displayEl.textContent = expr || "0";
+    }
+
+    function clearAll() {
+      expr = "";
+      updateDisplay();
+    }
+
+    function backspace() {
+      expr = expr.slice(0, -1);
+      updateDisplay();
+    }
+
+    function insertParen() {
+      const open = (expr.match(/\(/g) || []).length;
+      const close = (expr.match(/\)/g) || []).length;
+
+      if (!expr || isOperator(lastChar()) || lastChar() === "(") {
+        expr += "(";
+      } else if (open > close) {
+        expr += ")";
+      } else {
+        expr += "(";
+      }
+      updateDisplay();
+    }
+
+    function applyPercent() {
+      const m = expr.match(/(\d+(\.\d+)?)$/);
+      if (!m) return;
+      const num = m[1];
+      const start = expr.length - num.length;
+      expr = expr.slice(0, start) + "(" + num + "/100)";
+      updateDisplay();
+    }
+
+    function appendToken(t) {
+      if (t === "X") t = "*";
+
+      if (isOperator(t)) {
+        if (!expr) {
+          if (t === "-") { expr += t; updateDisplay(); }
+          return;
+        }
+        if (isOperator(lastChar())) {
+          expr = expr.slice(0, -1) + t;
+          updateDisplay();
+          return;
+        }
+      }
+
+      if (t === ".") {
+        const parts = expr.split(/[^0-9.]/);
+        const currentNum = parts[parts.length - 1];
+        if (currentNum.includes(".")) return;
+      }
+
+      expr += t;
+      updateDisplay();
+    }
+
+    function safeEval(s) {
+      s = s.replace(/X/g, "*");
+      s = s.replace(/(\d+(\.\d+)?)%/g, "($1/100)");
+      if (!/^[0-9+\-*/().\s]+$/.test(s)) throw new Error("Invalid input");
+
+      let bal = 0;
+      for (const ch of s) {
+        if (ch === "(") bal++;
+        if (ch === ")") bal--;
+        if (bal < 0) throw new Error("Unbalanced )");
+      }
+      if (bal !== 0) throw new Error("Unbalanced (");
+
+      const result = Function(`"use strict"; return (${s});`)();
+      if (!isFinite(result)) throw new Error("Math error");
+      return result;
+    }
+
+    function calculate() {
+      if (!expr) return;
+      try {
+        const result = safeEval(expr);
+        expr = String(result);
+      } catch (e) {
+        expr = "Error";
+        setTimeout(() => { expr = ""; updateDisplay(); }, 900);
+      }
+      updateDisplay();
+    }
+
+    keysEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.button');
+      if (!btn) return;
+
+      const action = btn.getAttribute('data-action');
+      const key = btn.getAttribute('data-key');
+
+      if (action === 'clear') return clearAll();
+      if (action === 'backspace') return backspace();
+      if (action === 'equals') return calculate();
+
+      if (key === '%') return applyPercent();
+      if (key && key.startsWith('()')) return insertParen();
+
+      if (key) return appendToken(key);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (/\d/.test(k)) return appendToken(k);
+      if (k === '.') return appendToken('.');
+      if (k === '+') return appendToken('+');
+      if (k === '-') return appendToken('-');
+      if (k === '*') return appendToken('X');
+      if (k === '/') return appendToken('/');
+      if (k === '%') return applyPercent();
+      if (k === '(' || k === ')') return appendToken(k);
+      if (k === 'Backspace') return backspace();
+      if (k === 'Enter' || k === '=') return calculate();
+      if (k.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey)) return clearAll();
+    });
+  </script>
+</body>
+</html>
